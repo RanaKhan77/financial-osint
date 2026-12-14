@@ -169,4 +169,28 @@ def test_the_session_notice_in_the_folder_finds_its_guards_and_says_where_the_co
     assert "systemMessage" not in notice, notice.get("systemMessage")
     context = notice["hookSpecificOutput"]["additionalContext"]
     assert PLUGIN.as_posix() in context.replace("\\", "/")
-    assert "needs a clone of https://github.com/latentrace/financial-osint" in context
+    assert "needs a clone of the toolkit's repository, latentrace/financial-osint on GitHub" in context
+
+
+# ---- What Anthropic's directory refuses in a plugin's text (the portal's report on v0.2.3, 2026-12-14) ----
+
+ICON_PATH = ".claude-plugin/icon.png"
+PROGRAM = re.compile(r"\.(py|sh)$")
+WEB_ADDRESS = re.compile(r"\b[a-z][a-z0-9+.-]*:/{2}", re.IGNORECASE)
+
+
+def test_only_the_manifest_and_the_marks_licence_name_the_icon_file():
+    """The directory lets the icon through without reading it as code, and refuses a plugin whose README or settings
+    name it, since a shell pointed at the file would run its bytes (UNREAD_ASSET_REFERENCED). The manifest's icon field
+    is the listing's own, and the mark's licence names the file it covers."""
+    named = [rel for rel in carried() if not IMAGE.search(rel) and ICON_PATH in (PLUGIN / rel).read_text(encoding="utf-8")]
+    assert named == sorted([MANIFEST, "LICENSES/LicenseRef-LatentTrace-Mark.txt"])
+
+
+def test_no_program_the_plugin_carries_spells_a_web_address():
+    """The directory refuses a program that spells a web address and reads a credential or the environment, since it
+    could send the one to the other (MCP_FORWARDS_CREDENTIAL_ENV). The hooks and guards read environment variables, so
+    none of them spells an address; the scan reports the first address in a file, so every one counts."""
+    for rel in carried():
+        if PROGRAM.search(rel):
+            assert not WEB_ADDRESS.search((PLUGIN / rel).read_text(encoding="utf-8")), rel
